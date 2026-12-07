@@ -65,6 +65,11 @@ export default function SubjectsScreen() {
             />
             <Button label="대상 추가" onPress={() => router.push('/home/register')} />
             <Button
+              label="초대 코드로 참여"
+              variant="outline"
+              onPress={() => router.push('/home/join')}
+            />
+            <Button
               label="전시 모드로 보기"
               variant="neutral"
               onPress={() => router.push('/exhibit')}

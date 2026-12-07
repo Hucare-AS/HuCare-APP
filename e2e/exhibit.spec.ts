@@ -25,3 +25,12 @@ test('전시 모드는 모든 대상을 한 화면에 띄우고 골라 볼 수 �
   await expect(page).toHaveURL(/\/home\/board$/);
   await expect(page.getByText('지금 놀이방에 계세요')).toBeVisible();
 });
+
+test('대상이 있어도 대상 수정에서 초대 코드로 참여하거나 전시 모드로 간다', async ({ page }) => {
+  await page.goto('/home/subjects');
+  await page.getByRole('button', { name: '초대 코드로 참여' }).click();
+  await expect(page).toHaveURL(/\/home\/join$/);
+  await page.goto('/home/subjects');
+  await page.getByRole('button', { name: '전시 모드로 보기' }).click();
+  await expect(page).toHaveURL(/\/exhibit$/);
+});
