@@ -115,6 +115,25 @@ const loadSubjects = withSubject(() => source.subjects());
 /** 계정의 모든 돌봄 대상 */
 export const useSubjects = () => useResource('subjects', loadSubjects);
 
+const loadBoard = withSubject(async () => ({
+  subjects: await source.subjects(true),
+  // 목업의 now() 는 고정 시각이라, 실제로 다시 읽은 시각을 남긴다
+  fetchedAt: new Date(),
+}));
+
+/**
+ * 전시 화면: 모든 대상을 intervalMs 마다 새로 읽는다.
+ * 대상 목록까지 다시 받으므로 다른 계정에서 새로 연결한 대상도 다음 갱신 때 나타난다.
+ */
+export function useBoard(intervalMs: number) {
+  const resource = useResource('board', loadBoard);
+  useEffect(() => {
+    const timer = setInterval(() => invalidate((key) => key === 'board'), intervalMs);
+    return () => clearInterval(timer);
+  }, [intervalMs]);
+  return resource;
+}
+
 /** 대상을 등록하고 그 대상을 고른다 */
 export async function createSubject(input: NewSubject) {
   const id = await source.createSubject(input);

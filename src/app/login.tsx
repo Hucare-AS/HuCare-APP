@@ -26,7 +26,9 @@ type Message = { text: string; error: boolean } | null;
 export default function LoginScreen() {
   const auth = useAuth();
   const insets = useScreenInsets();
-  const { notice } = useLocalSearchParams<{ notice?: string }>();
+  const { notice, next } = useLocalSearchParams<{ notice?: string; next?: string }>();
+  // 로그인 뒤 돌아갈 곳. 외부 주소로 보내지 않도록 정해진 화면만 받는다
+  const home = next === 'exhibit' ? '/exhibit' : '/home';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(false);
@@ -37,7 +39,7 @@ export default function LoginScreen() {
       : null,
   );
 
-  if (auth.status === 'signedIn') return <Redirect href="/home" />;
+  if (auth.status === 'signedIn') return <Redirect href={home} />;
 
   const canSubmit = !busy && email.trim() !== '' && password !== '';
 
@@ -47,7 +49,7 @@ export default function LoginScreen() {
     setMessage(null);
     try {
       await login(email, password, remember);
-      router.replace('/home');
+      router.replace(home);
     } catch (error) {
       setMessage({ text: describeAuthError(error), error: true });
     } finally {

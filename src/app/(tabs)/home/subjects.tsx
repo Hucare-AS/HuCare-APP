@@ -64,6 +64,11 @@ export default function SubjectsScreen() {
               onPress={() => router.dismissTo('/home')}
             />
             <Button label="대상 추가" onPress={() => router.push('/home/register')} />
+            <Button
+              label="전시 모드로 보기"
+              variant="neutral"
+              onPress={() => router.push('/exhibit')}
+            />
           </>
         )}
       </View>

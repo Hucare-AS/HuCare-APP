@@ -315,8 +315,8 @@ export type CareSource = {
   removeMember(id: string): Promise<void>;
   /** 함께 볼 가족을 부를 초대를 만든다 */
   createInvite(): Promise<Invite>;
-  /** 계정의 모든 돌봄 대상 */
-  subjects(): Promise<SubjectSummary[]>;
+  /** 계정의 모든 돌봄 대상. fresh 면 대상 목록부터 서버에서 다시 받는다 (새로 연결된 대상 반영) */
+  subjects(fresh?: boolean): Promise<SubjectSummary[]>;
   /** 이후 조회할 대상. null 이면 첫 번째 대상 */
   setSubject(id: string | null): void;
   /** 새 대상을 만들고 id 를 돌려준다 */
