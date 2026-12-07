@@ -9,11 +9,14 @@ export type Brightness = 'auto' | 'bright' | 'dark';
 
 export type Preferences = {
   brightness: Brightness;
+  /** 전시 화면에서 숨긴 대상 id. 새로 연결된 대상은 기본으로 보인다 */
+  exhibitHidden: string[];
 };
 
 /** Figma 설정 화면(786:539)의 초기 상태 */
 const DEFAULTS: Preferences = {
   brightness: 'auto',
+  exhibitHidden: [],
 };
 
 const STORAGE_KEY = 'hucare.preferences.v1';
@@ -30,7 +33,15 @@ function webStorage(): Storage | null {
 function load(): Preferences {
   try {
     const saved = webStorage()?.getItem(STORAGE_KEY);
-    return saved ? { ...DEFAULTS, brightness: JSON.parse(saved).brightness ?? 'auto' } : DEFAULTS;
+    if (!saved) return DEFAULTS;
+    const parsed = JSON.parse(saved);
+    const hidden: unknown = parsed.exhibitHidden;
+    return {
+      brightness: parsed.brightness ?? 'auto',
+      exhibitHidden: Array.isArray(hidden)
+        ? hidden.filter((id): id is string => typeof id === 'string')
+        : [],
+    };
   } catch {
     return DEFAULTS;
   }

@@ -633,7 +633,8 @@ export const apiSource: CareSource = {
     };
   },
 
-  async subjects() {
+  async subjects(fresh) {
+    if (fresh) listPromise = null;
     const items = await subjectList();
     return Promise.all(
       items.map(async (item): Promise<SubjectSummary> => {
