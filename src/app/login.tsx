@@ -7,8 +7,8 @@ import {
   AuthSubmit,
   AuthSwitch,
   AuthTitle,
+  continueWithGoogle,
   describeAuthError,
-  GOOGLE_NOT_READY,
   GoogleButton,
   PASSWORD_RULE,
   UnderlineField,
@@ -89,7 +89,10 @@ export default function LoginScreen() {
 
           <GoogleButton
             className="mt-[126px]"
-            onPress={() => setMessage({ text: GOOGLE_NOT_READY, error: true })}
+            onPress={async () => {
+              const notice = await continueWithGoogle(remember);
+              if (notice) setMessage({ text: notice, error: true });
+            }}
           />
           <Text className="mt-4 text-center text-[13px] leading-[19.5px] tracking-[-0.325px]">
             또는
