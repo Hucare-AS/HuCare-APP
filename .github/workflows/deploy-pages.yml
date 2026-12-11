@@ -5,6 +5,7 @@ name: Deploy (Cloudflare Pages)
 #   Secrets:   CLOUDFLARE_API_TOKEN  — 권한: Account · Cloudflare Pages · Edit
 #              CLOUDFLARE_ACCOUNT_ID
 #   Variables: EXPO_PUBLIC_API_URL   — 비우면 목업 모드로 빌드 (빌드 시점에 번들에 들어감)
+#              EXPO_PUBLIC_GOOGLE_CLIENT_ID — Google 로그인 웹 클라이언트 ID. 비우면 Google 버튼은 "준비 중" 안내
 on:
   push:
     branches: [main]
@@ -53,6 +54,7 @@ jobs:
         if: steps.config.outputs.enabled == 'true'
         env:
           EXPO_PUBLIC_API_URL: ${{ vars.EXPO_PUBLIC_API_URL }}
+          EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_CLIENT_ID }}
         run: npm run build:pages
 
       # 최신 wrangler 는 Node 22 이상이 필요하다 (빌드는 .nvmrc 기준으로 끝난 뒤)
