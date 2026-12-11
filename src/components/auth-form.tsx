@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
+import { isGoogleLoginAvailable, startGoogleLogin } from '@/lib/google-auth';
 
 /** 서버 오류를 화면 문장으로 */
 export function describeAuthError(error: unknown) {
@@ -191,5 +192,15 @@ export function meetsPasswordRule(password: string) {
   );
 }
 
-/** Google 로그인은 클라이언트 ID 가 아직 없어 안내만 한다 */
-export const GOOGLE_NOT_READY = 'Google 로그인은 아직 준비 중이에요. 이메일로 계속해 주세요.';
+const GOOGLE_NOT_READY = 'Google 로그인은 아직 준비 중이에요. 이메일로 계속해 주세요.';
+
+/** Google 인증 화면으로 보낸다. 지원하지 않는 환경(네이티브·클라이언트 ID 없음)이면 안내 문장을 돌려준다 */
+export async function continueWithGoogle(remember = true): Promise<string | null> {
+  if (!isGoogleLoginAvailable) return GOOGLE_NOT_READY;
+  try {
+    await startGoogleLogin(remember);
+    return null;
+  } catch {
+    return 'Google 로그인을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+}

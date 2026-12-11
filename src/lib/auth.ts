@@ -134,6 +134,44 @@ export async function login(email: string, password: string, remember = true) {
   setSession(fromView(view));
 }
 
+type GoogleLoginView =
+  (SessionView & { signupRequired?: false }) | { signupRequired: true; signupToken: string };
+
+export type GoogleLoginResult =
+  { status: 'signedIn' } | { status: 'signupRequired'; signupToken: string };
+
+/** Google ID 토큰으로 로그인한다. 처음 쓰는 계정이면 이름을 받아 completeGoogleSignup 으로 가입한다 */
+export async function loginWithGoogle(
+  idToken: string,
+  nonce: string,
+  remember = true,
+): Promise<GoogleLoginResult> {
+  const view = await request<GoogleLoginView>('/auth/login/google', {
+    method: 'POST',
+    body: { idToken, nonce },
+  });
+  if (view.signupRequired) return { status: 'signupRequired', signupToken: view.signupToken };
+  storageKind = remember ? 'localStorage' : 'sessionStorage';
+  setSession(fromView(view));
+  return { status: 'signedIn' };
+}
+
+/** Google 계정으로 가입을 마친다. 가입 응답에 세션이 없어 같은 ID 토큰으로 다시 로그인한다 */
+export async function completeGoogleSignup(
+  signupToken: string,
+  displayName: string,
+  login: { idToken: string; nonce: string; remember: boolean },
+) {
+  await request('/auth/signup/complete', {
+    method: 'POST',
+    body: { signupToken, displayName: displayName.trim() },
+  });
+  const result = await loginWithGoogle(login.idToken, login.nonce, login.remember);
+  if (result.status !== 'signedIn') {
+    throw new ApiError(0, 'SIGNUP_INCOMPLETE', '가입을 마치지 못했어요. 다시 시도해 주세요.');
+  }
+}
+
 /** 재설정 메일의 링크로 돌아왔을 때 쓸 요청 id. 같은 브라우저에서만 이어서 할 수 있다 */
 const RECOVERY_KEY = 'hucare.recovery.v1';
 

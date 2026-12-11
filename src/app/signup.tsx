@@ -7,8 +7,8 @@ import {
   AuthSubmit,
   AuthSwitch,
   AuthTitle,
+  continueWithGoogle,
   describeAuthError,
-  GOOGLE_NOT_READY,
   GoogleButton,
   meetsPasswordRule,
   PASSWORD_RULE,
@@ -136,7 +136,10 @@ export default function SignupScreen() {
           <AuthTitle title="회원가입" subtitle="계정을 만들어주세요" />
 
           <View className="mt-9 items-center gap-[19px]">
-            <GoogleButton className="w-[297px]" onPress={() => setError(GOOGLE_NOT_READY)} />
+            <GoogleButton
+              className="w-[297px]"
+              onPress={async () => setError(await continueWithGoogle())}
+            />
             <Text className="text-[12px] leading-[18px] tracking-[-0.3px]">또는</Text>
           </View>
 
