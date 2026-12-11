@@ -12,7 +12,9 @@ import {
   type ConsentPurpose,
   type DeletionKind,
   type DeviceInfo,
+  type HomeSummary,
   type Invite,
+  type MediaPurpose,
   type NewSubject,
   type NotificationPrefs,
   parseDayKey,
@@ -358,6 +360,10 @@ export async function acknowledgeEvent(id: string) {
   mutate<CareEvent[]>('events', (events) =>
     (events ?? []).map((item) => (item.id === id ? event : item)),
   );
+  // 해소를 추적하는 알림(낙상 등)은 확인해도 홈에 남으니, 다시 읽기 전에 확인 기록부터 보여준다
+  mutate<HomeSummary | undefined>('home', (home) =>
+    home?.primaryEvent?.id === id ? { ...home, primaryEvent: event } : home,
+  );
   invalidate((key) => key !== 'events' && key !== 'prefs' && key !== 'profile');
   return event;
 }
@@ -552,4 +558,42 @@ export async function waitForDevice(deviceId: string, timeoutMs = 30_000) {
   const online = await source.waitForDevice(deviceId, timeoutMs);
   invalidate((key) => key !== 'prefs');
   return online;
+}
+
+// ── 모든 대상 알림 · 보호자 권한 · 지원 기능 · 60초 기록 ───────────────
+
+const loadFeed = () => source.feed();
+const loadSupport = withSubject(() => source.supportedMetrics());
+
+/** 계정의 모든 대상 알림 (07-A) */
+export const useFeed = () => useResource('feed', loadFeed);
+
+/** 어느 대상의 알림이든 확인한다. 대상별 화면도 다시 읽는다 */
+export async function acknowledgeFeedEvent(id: string) {
+  await source.acknowledge(id);
+  invalidate((key) => key === 'feed' || key === 'events' || key === 'home' || key === 'subjects');
+}
+
+export async function setMediaPermission(
+  memberId: string,
+  purpose: MediaPurpose,
+  allowed: boolean,
+) {
+  await source.setMediaPermission(memberId, purpose, allowed);
+  invalidate((key) => key === 'profile');
+}
+
+export const useSupportedMetrics = () => useResource('metric-support', loadSupport);
+
+export function useRecordings(key: string) {
+  const load = useCallback(() => {
+    readSelected();
+    return source.recordings(key);
+  }, [key]);
+  return useResource(`recordings:${key}`, load);
+}
+
+export async function startRecording() {
+  await source.startRecording();
+  invalidate((key) => key.startsWith('recordings:') || key === 'home');
 }

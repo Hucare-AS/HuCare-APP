@@ -11,7 +11,7 @@ import { Text } from '@/components/ui/text';
 import { isApiMode } from '@/lib/api';
 import { logout, useAuth } from '@/lib/auth';
 import { FlowRow, FlowScreen } from '@/components/flow-screen';
-import { removeMember, saveProfile, useProfile } from '@/lib/care';
+import { saveProfile, useProfile } from '@/lib/care';
 import { cn } from '@/lib/cn';
 import { updatePreferences, usePreferences, type Brightness } from '@/lib/preferences';
 
@@ -78,7 +78,6 @@ function ProfileSection() {
   const info: SubjectInfo = {
     phone: profile.phone ?? '',
     place: profile.place ?? '',
-    family: profile.family,
     careCenterPhone: profile.careCenterPhone ?? '',
   };
   const open = (f: SubjectField) => () => setField(f);
@@ -106,10 +105,10 @@ function ProfileSection() {
         <Row
           title="함께 보는 가족"
           detail={
-            info.family.length ? info.family.map((member) => member.name).join(', ') : NOT_SET
+            profile.family.length ? profile.family.map((member) => member.name).join(', ') : NOT_SET
           }
           right={chevron}
-          onPress={open('family')}
+          onPress={() => router.navigate('/settings/family')}
         />
         <Row
           title="돌봄센터 연락처"
@@ -122,18 +121,9 @@ function ProfileSection() {
         title={profile.subjectLabel}
         field={field}
         info={info}
-        canManage={profile.canManage}
         onSave={(target, value) =>
           saveProfile(target === 'place' ? { place: value ?? '' } : { [target]: value })
         }
-        onRemove={async (member) => {
-          await removeMember(member.id, member.me);
-          if (member.me) router.navigate('/home');
-        }}
-        onInvite={() => {
-          setField(null);
-          router.navigate('/settings/invite');
-        }}
         onClose={() => setField(null)}
       />
     </View>

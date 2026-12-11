@@ -25,6 +25,7 @@ import {
   type Presence,
   type TimelineBar,
   type DeviceKind,
+  type RecordingState,
   DeviceNotFoundError,
   type TrendBaseline,
   type TrendBucket,
@@ -318,6 +319,18 @@ function toBaselines(raw: ApiHome) {
   return result;
 }
 
+/** 이 앱에서 바꾼 보호자별 사진 · 영상 허용 (members 응답에 상태가 없다) */
+const mediaKnown = new Map<string, { photo: boolean; video: boolean }>();
+
+const FEED_SEVERITY = new Set(['critical', 'warning', 'info']);
+
+const RECORDING_STATE: Record<string, RecordingState> = {
+  started: 'recording',
+  collecting: 'recording',
+  completed: 'completed',
+  failed: 'failed',
+};
+
 const isInviteCode = (text: string) => /^\d{6}$/.test(text.trim());
 
 /** 기기 모델이 사진·영상을 남기면 카메라형, 아니면 레이더형. 모델을 모르면 null */
@@ -578,6 +591,9 @@ export const apiSource: CareSource = {
         id: member.id,
         name: member.user_id === me ? '나' : member.name,
         me: member.user_id === me,
+        role: member.role,
+        // 서버가 현재 허용 상태를 알려주지 않아, 이 앱에서 바꾼 값만 안다
+        media: member.role === 'caregiver' ? (mediaKnown.get(member.id) ?? null) : null,
       })),
       canManage: members.items.some((member) => member.user_id === me && member.role === 'owner'),
       careCenterPhone: phoneOf('care_center'),
@@ -962,6 +978,69 @@ export const apiSource: CareSource = {
         expires_at: new Date(now + 86_000_000).toISOString(),
       },
     });
+  },
+
+  async feed() {
+    const raw = await authedRequest<Page<ApiEvent & { subject_id: string; subject_name: string }>>(
+      '/guardian/notification-feed',
+      { query: { limit: PAGE_LIMIT } },
+    );
+    return raw.items.map((item) => ({
+      ...toEvent(item),
+      subjectId: item.subject_id,
+      subjectName: item.subject_name,
+      severity: FEED_SEVERITY.has(item.severity) ? item.severity : 'info',
+    }));
+  },
+
+  async setMediaPermission(memberId, purpose, allowed) {
+    const { id } = await subject();
+    await authedRequest(`/guardian/subjects/${id}/members/${memberId}/media-permissions`, {
+      method: 'PUT',
+      body: { purpose, allowed },
+    });
+    const known = mediaKnown.get(memberId) ?? { photo: false, video: false };
+    mediaKnown.set(memberId, { ...known, [purpose]: allowed });
+  },
+
+  async supportedMetrics() {
+    const { id } = await subject();
+    const raw = await authedRequest<{
+      items: { key: string; name: string; supported: boolean; unsupported_reason: string | null }[];
+    }>(`/guardian/subjects/${id}/metric-definitions`);
+    return raw.items.map((item) => ({
+      key: item.key,
+      name: item.name,
+      supported: item.supported,
+      reason: item.unsupported_reason,
+    }));
+  },
+
+  async recordings(key) {
+    const { id } = await subject();
+    const raw = await authedRequest<{
+      items: {
+        id: string;
+        state: string;
+        started_at: string;
+        elapsed_seconds: number | null;
+        failure_reason: string | null;
+      }[];
+    }>(`/guardian/subjects/${id}/recording-sessions`, { query: { date: key } });
+    return raw.items.map((item) => ({
+      id: item.id,
+      state: RECORDING_STATE[item.state] ?? 'pending',
+      startedAt: new Date(item.started_at),
+      elapsedSeconds: item.elapsed_seconds ?? 0,
+      failureReason: item.failure_reason,
+    }));
+  },
+
+  async startRecording() {
+    // 백엔드 원격 명령은 재시작 · 초기화뿐이라 기록을 앱에서 시작할 수 없다
+    throw new Error(
+      '기기가 정해진 시간에 자동으로 기록해요. 앱에서 바로 시작하는 기능은 준비 중이에요.',
+    );
   },
 
   async trend(metric, period, anchor) {

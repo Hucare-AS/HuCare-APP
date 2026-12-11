@@ -3,6 +3,9 @@ import { setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
+import { ackMessage } from '@/components/alert-text';
+import { FormMessage } from '@/components/care-form';
+import { errorText } from '@/components/flow-screen';
 import { LoadState } from '@/components/load-state';
 import { DetailMetricsRow } from '@/components/metrics';
 import { Screen } from '@/components/screen';
@@ -27,6 +30,7 @@ import {
   useTrend,
   withTopic,
   type BaselineDelta,
+  type CareEvent,
   type HomeSummary,
   type Measurement,
   type Metric,
@@ -71,6 +75,70 @@ function LegendDot({ label, className }: { label: string; className: string }) {
   );
 }
 
+/**
+ * 확인할 알림 카드. 낙상처럼 해소를 추적하는 알림은 보호자가 확인해도 기기가 해소를 알릴 때까지
+ * 백엔드가 홈의 대표 알림으로 계속 내려준다. 그래서 확인한 뒤에는 버튼 대신 확인 기록을 보여준다.
+ */
+function PrimaryAlert({
+  subjectLabel,
+  alert,
+  phone,
+}: {
+  subjectLabel: string;
+  alert: CareEvent;
+  phone: string | null;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const ack = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await acknowledgeEvent(alert.id);
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View className="gap-2 rounded-lg bg-sand p-4">
+      <Text className="font-semibold leading-[20px] tracking-normal">
+        {alert.ack
+          ? `${withTopic(subjectLabel)} 아직 상황이 끝나지 않았어요`
+          : `${withTopic(subjectLabel)} 확인이 필요해요`}
+      </Text>
+      <Text className="text-[12px] leading-[17px] tracking-normal">
+        {alert.title} · {whenText(alert.at)}
+      </Text>
+      {alert.ack ? (
+        <Text className="text-[12px] leading-[17px] tracking-normal">{ackMessage(alert.ack)}</Text>
+      ) : null}
+      <FormMessage text={error} error />
+      <View className="mt-1 flex-row gap-2">
+        <Button
+          label="전화 걸기"
+          variant="outline"
+          icon={<Icon name="phoneOrange" style={{ transform: [{ scaleX: -1 }] }} />}
+          disabled={!phone}
+          onPress={() => callPhone(phone)}
+          className={cn('flex-1', !phone && 'opacity-50')}
+        />
+        {alert.ack ? null : (
+          <Button
+            label={busy ? '확인하는 중…' : '확인했어요'}
+            disabled={busy}
+            onPress={ack}
+            className="flex-1"
+          />
+        )}
+      </View>
+    </View>
+  );
+}
+
 /** 주황 머리 (Figma 02-B 986:5502): 대상 이름 · 장소 · 기기 · 마지막 확인, 그리고 지금 상태 또는 확인할 알림 */
 function SubjectHeader({ home, phone }: { home: HomeSummary; phone: string | null }) {
   const insets = useScreenInsets();
@@ -108,29 +176,7 @@ function SubjectHeader({ home, phone }: { home: HomeSummary; phone: string | nul
       {meta ? <Text className="leading-[20px] tracking-normal text-white">{meta}</Text> : null}
 
       {alert ? (
-        <View className="gap-2 rounded-lg bg-sand p-4">
-          <Text className="font-semibold leading-[20px] tracking-normal">
-            {withTopic(home.subjectLabel)} 확인이 필요해요
-          </Text>
-          <Text className="text-[12px] leading-[17px] tracking-normal">
-            {alert.title} · {whenText(alert.at)}
-          </Text>
-          <View className="mt-1 flex-row gap-2">
-            <Button
-              label="전화 걸기"
-              variant="outline"
-              icon={<Icon name="phoneOrange" style={{ transform: [{ scaleX: -1 }] }} />}
-              disabled={!phone}
-              onPress={() => callPhone(phone)}
-              className={cn('flex-1', !phone && 'opacity-50')}
-            />
-            <Button
-              label="확인했어요"
-              onPress={() => acknowledgeEvent(alert.id).catch(() => {})}
-              className="flex-1"
-            />
-          </View>
-        </View>
+        <PrimaryAlert subjectLabel={home.subjectLabel} alert={alert} phone={phone} />
       ) : (
         <View className="gap-2 rounded-lg bg-sand p-4">
           <Text className="font-semibold leading-[20px] tracking-normal">
@@ -400,7 +446,18 @@ export function HomeBoard() {
 
           {/* 사진은 카메라형 기기만 남긴다 (레이더형은 숨김) */}
           {home.device === 'camera' ? (
-            <Button label="사진 보기" variant="ghost" onPress={() => router.push('/home/photos')} />
+            <>
+              <Button
+                label="사진 보기"
+                variant="ghost"
+                onPress={() => router.push('/home/photos')}
+              />
+              <Button
+                label="60초 기록"
+                variant="ghost"
+                onPress={() => router.push('/home/record')}
+              />
+            </>
           ) : null}
           <Button
             label="대상 추가"

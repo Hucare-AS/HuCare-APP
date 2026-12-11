@@ -47,3 +47,5 @@ example
 test-results/
 playwright-report/
 .e2e-ai/
+
+.env
