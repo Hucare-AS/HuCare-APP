@@ -24,6 +24,7 @@ import {
   type SubjectSummary,
   type TimelineBar,
   type ConsentItem,
+  type RecordingSession,
   DeviceNotFoundError,
   type TrendBucket,
   type TrendMissing,
@@ -71,6 +72,12 @@ const EVENT_COPY: Record<
     title: '기기가 꺼져 있었어요',
     lines: () => ['기기가 꺼져 있는 동안에는 건강을 확인할 수 없어요.'],
   },
+};
+
+const SEVERITY: Record<MockEvent['kind'], 'critical' | 'warning' | 'info'> = {
+  fall: 'critical',
+  inactive: 'warning',
+  deviceOff: 'warning',
 };
 
 const toCareEvent = (event: MockEvent): CareEvent => ({
@@ -146,6 +153,7 @@ type MockSubject = {
   network?: string;
   /** 등록 중인 기기 번호 */
   pendingDevice?: string;
+  recordings?: RecordingSession[];
   consents?: ConsentItem[];
 };
 
@@ -171,7 +179,7 @@ function newSubject(
   };
 }
 
-const ME: FamilyMember = { id: 'member-me', name: '나', me: true };
+const ME: FamilyMember = { id: 'member-me', name: '나', me: true, role: 'owner', media: null };
 
 /** 홈 대상 목록 시안(976:4495)의 세 대상. 어머니가 기존 화면 시안의 데이터다 */
 let subjects: MockSubject[] = [
@@ -202,7 +210,16 @@ let subjects: MockSubject[] = [
       subjectLabel: '어머니',
       phone: '010-0000-0000',
       place: '거실',
-      family: [ME, { id: 'member-sibling', name: '동생', me: false }],
+      family: [
+        ME,
+        {
+          id: 'member-sibling',
+          name: '동생',
+          me: false,
+          role: 'caregiver',
+          media: { photo: false, video: false },
+        },
+      ],
       canManage: true,
       careCenterPhone: '011-0000-0000',
     },
@@ -522,8 +539,10 @@ export const mockSource: CareSource = {
     return resolve(next);
   },
 
-  acknowledge(id) {
-    const subject = current();
+  acknowledge(fullId) {
+    // 모든 대상 알림(07-A)은 "대상id/알림id" 로 온다. 대상마다 알림 id 가 겹칠 수 있다
+    const [owner, id] = fullId.includes('/') ? fullId.split('/') : [null, fullId];
+    const subject = subjects.find((item) => item.id === owner) ?? current();
     subject.events = subject.events.map((event) =>
       event.id === id && !event.ack ? { ...event, ack: { by: GUARDIAN_NAME, at: NOW } } : event,
     );
@@ -719,6 +738,82 @@ export const mockSource: CareSource = {
   },
 
   setCsMode: () => resolve(undefined),
+
+  feed() {
+    const items = subjects.flatMap((subject) =>
+      subject.events.map((event) => ({
+        ...toCareEvent(event),
+        id: `${subject.id}/${event.id}`,
+        subjectId: subject.id,
+        subjectName: subject.label,
+        severity: SEVERITY[event.kind],
+      })),
+    );
+    return resolve(items.sort((a, b) => b.at.getTime() - a.at.getTime()));
+  },
+
+  setMediaPermission(memberId, purpose, allowed) {
+    const subject = current();
+    subject.profile = {
+      ...subject.profile,
+      family: subject.profile.family.map((member) =>
+        member.id === memberId
+          ? {
+              ...member,
+              media: { ...(member.media ?? { photo: false, video: false }), [purpose]: allowed },
+            }
+          : member,
+      ),
+    };
+    return resolve(undefined);
+  },
+
+  supportedMetrics() {
+    const device = current().device;
+    if (!device) return resolve([]);
+    const camera = device === 'camera';
+    return resolve([
+      { key: 'hr', name: '심박수', supported: true, reason: null },
+      { key: 'rr', name: '호흡수', supported: true, reason: null },
+      {
+        key: 'spo2',
+        name: '산소포화도',
+        supported: camera,
+        reason: camera ? null : '레이더형 기기에서 지원하지 않아요.',
+      },
+      {
+        key: 'hrv',
+        name: '심장 리듬 안정도',
+        supported: camera,
+        reason: camera ? null : '레이더형 기기에서 지원하지 않아요.',
+      },
+    ]);
+  },
+
+  recordings(key) {
+    const subject = current();
+    const date = parseDayKey(key);
+    if (!date || subject.device !== 'camera') return resolve([]);
+    return resolve(
+      (subject.recordings ??= []).filter((session) => isSameDay(session.startedAt, date)),
+    );
+  },
+
+  startRecording() {
+    const subject = current();
+    if (subject.device !== 'camera') {
+      return Promise.reject(new Error('60초 기록을 지원하는 기기가 아니에요.'));
+    }
+    const session: RecordingSession = {
+      id: `rec-${Date.now()}`,
+      state: 'completed',
+      startedAt: NOW,
+      elapsedSeconds: 60,
+      failureReason: null,
+    };
+    subject.recordings = [...(subject.recordings ?? []), session];
+    return resolve(undefined);
+  },
 
   trend(metric, period, anchor) {
     const subject = current();

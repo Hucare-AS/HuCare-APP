@@ -1,16 +1,14 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { TextInput, View } from 'react-native';
 
 import { BottomSheet } from '@/components/bottom-sheet';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
-import { type FamilyMember } from '@/lib/care';
 import { cn } from '@/lib/cn';
 
 export type SubjectInfo = {
   phone: string;
   place: string;
-  family: FamilyMember[];
   careCenterPhone: string;
 };
 export type SubjectField = keyof SubjectInfo;
@@ -48,13 +46,8 @@ type SubjectSheetProps = {
   title: string;
   field: SubjectField | null;
   info: SubjectInfo;
-  /** 주 보호자만 가족을 초대하거나 내보낼 수 있다 */
-  canManage: boolean;
   /** null 이면 그 항목을 지운다. 실패하면 오류 문장으로 거부한다 */
   onSave: (field: TextField, value: string | null) => Promise<void>;
-  onRemove: (member: FamilyMember) => Promise<void>;
-  /** 보호자 초대 화면으로 간다 */
-  onInvite: () => void;
   onClose: () => void;
 };
 
@@ -62,17 +55,8 @@ function errorText(error: unknown) {
   return error instanceof Error && error.message ? error.message : '잠시 후 다시 시도해 주세요.';
 }
 
-/** 대상자 정보 수정 하단 팝업 (AlertSheet와 같은 껍데기) */
-export function SubjectSheet({
-  title,
-  field,
-  info,
-  canManage,
-  onSave,
-  onRemove,
-  onInvite,
-  onClose,
-}: SubjectSheetProps) {
+/** 대상자 정보 수정 하단 팝업. 함께 보는 가족은 06-F 화면(/settings/family)으로 옮겼다 */
+export function SubjectSheet({ title, field, info, onSave, onClose }: SubjectSheetProps) {
   return (
     <BottomSheet visible={!!field} onClose={onClose}>
       {field ? (
@@ -81,23 +65,12 @@ export function SubjectSheet({
             {title}
           </Text>
           {/* key: 항목이 바뀌면 입력 상태 초기화 */}
-          {field === 'family' ? (
-            <FamilyBody
-              key={field}
-              members={info.family}
-              canManage={canManage}
-              onRemove={onRemove}
-              onInvite={onInvite}
-              onClose={onClose}
-            />
-          ) : (
-            <TextBody
-              key={field}
-              {...TEXT_FIELDS[field]}
-              value={info[field]}
-              onSave={(value) => onSave(field, value)}
-            />
-          )}
+          <TextBody
+            key={field}
+            {...TEXT_FIELDS[field]}
+            value={info[field]}
+            onSave={(value) => onSave(field, value)}
+          />
         </>
       ) : null}
     </BottomSheet>
@@ -163,118 +136,6 @@ function TextBody({ label, placeholder, edit, save, clearable, value, onSave }: 
         disabled={busy}
         onPress={submit}
       />
-    </>
-  );
-}
-
-type FamilyBodyProps = {
-  members: FamilyMember[];
-  canManage: boolean;
-  onRemove: (member: FamilyMember) => Promise<void>;
-  onInvite: () => void;
-  onClose: () => void;
-};
-
-/**
- * 함께 보는 가족 (Figma 882:125 · 974:4219).
- * 가족 추가는 보호자 초대 화면(06-A)에서 6자리 코드를 만들어 전한다.
- */
-function FamilyBody({ members, canManage, onRemove, onInvite, onClose }: FamilyBodyProps) {
-  const [picked, setPicked] = useState<FamilyMember | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
-
-  const run = async (task: () => Promise<void>) => {
-    setBusy(true);
-    setMessage(null);
-    try {
-      await task();
-    } catch (reason) {
-      setMessage({ text: errorText(reason), error: true });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = (member: FamilyMember) =>
-    run(async () => {
-      await onRemove(member);
-      setPicked(null);
-      if (member.me) onClose();
-    });
-
-  return (
-    <>
-      <Text className="mt-[9px] font-medium text-black">함께 보는 가족</Text>
-      {/* 2명씩 가로 배치, 홀수 마지막(1명 포함)은 남는 폭을 채운다. 누르면 내보내기(나는 나가기) */}
-      <View className="mt-[5px] flex-row flex-wrap gap-[10px]">
-        {members.map((member) => {
-          const selectable = member.me || canManage;
-          return (
-            <Pressable
-              key={member.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected: picked?.id === member.id, disabled: !selectable }}
-              disabled={!selectable || busy}
-              onPress={() => setPicked(picked?.id === member.id ? null : member)}
-              className={cn(
-                'grow basis-[40%] items-center rounded-lg border border-primary py-[10px] active:opacity-70',
-                picked?.id === member.id && 'bg-primary',
-              )}
-            >
-              <Text
-                className={cn(
-                  'font-semibold',
-                  picked?.id === member.id ? 'text-white' : 'text-primary',
-                )}
-              >
-                {member.name}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      {picked ? (
-        <View className="mt-[14px] gap-2 rounded-lg bg-sand p-4">
-          <Text className="font-semibold">
-            {picked.me
-              ? '이 대상의 돌봄에서 나갈까요?'
-              : `${picked.name}님을 함께 보는 가족에서 내보낼까요?`}
-          </Text>
-          <Text className="text-[12px] leading-[17px]">
-            {picked.me
-              ? '나가면 이 대상의 기록과 알림을 더 볼 수 없어요.'
-              : '다시 함께 보려면 새로 초대해야 해요.'}
-          </Text>
-          <Button
-            label={picked.me ? '나가기' : '내보내기'}
-            variant="outline"
-            disabled={busy}
-            onPress={() => remove(picked)}
-            className="mt-1"
-          />
-        </View>
-      ) : null}
-
-      {message ? (
-        <Text className={cn('mt-2', message.error ? 'text-status-alert' : 'text-care-green')}>
-          {message.text}
-        </Text>
-      ) : null}
-
-      {canManage ? (
-        <Button
-          className={cn('mt-[35px]', busy && 'opacity-50')}
-          label="추가하기"
-          disabled={busy}
-          onPress={onInvite}
-        />
-      ) : (
-        <Text variant="note" className="mt-[35px]">
-          가족 초대는 주 보호자만 할 수 있어요.
-        </Text>
-      )}
     </>
   );
 }

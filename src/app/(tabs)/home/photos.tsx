@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
@@ -81,7 +82,8 @@ function useOriginal(photo: Photo | null) {
 /** 08-A 사진 · 이벤트 영상 (Figma 976:4855) */
 export default function PhotosScreen() {
   const home = useHome().data;
-  const [tab, setTab] = useState<Tab>('photos');
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(params.tab === 'videos' ? 'videos' : 'photos');
   const [date, setDate] = useState(() => now());
   const [open, setOpen] = useState<Photo | null>(null);
   const large = useOriginal(open);

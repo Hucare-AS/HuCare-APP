@@ -14,7 +14,13 @@ export type Resource<T> = {
 
 type Snapshot = { data?: unknown; error: Error | null; loading: boolean; stale: boolean };
 
-type Entry = { snapshot: Snapshot; fetchedAt: number; promise?: Promise<void> };
+type Entry = {
+  snapshot: Snapshot;
+  fetchedAt: number;
+  promise?: Promise<void>;
+  /** invalidate 될 때마다 늘어난다. 불러오는 중에 바뀌면 받은 값도 오래된 값으로 둔다 */
+  version: number;
+};
 
 const LOADING: Snapshot = { error: null, loading: true, stale: false };
 /** 이 시간이 지난 값은 화면에 다시 들어올 때 새로 불러온다 */
@@ -43,19 +49,26 @@ function setSnapshot(entry: Entry, patch: Partial<Snapshot>) {
 function start(key: string, load: () => Promise<unknown>) {
   let entry = entries.get(key);
   if (!entry) {
-    entry = { snapshot: LOADING, fetchedAt: 0 };
+    entry = { snapshot: LOADING, fetchedAt: 0, version: 0 };
     entries.set(key, entry);
   }
   if (entry.promise) return;
   const target = entry;
   const startedIn = generation;
+  const version = target.version;
   if (!target.snapshot.loading) setSnapshot(target, { loading: true });
   target.promise = load()
     .then(
       (data) => {
         if (startedIn !== generation) return;
         target.fetchedAt = Date.now();
-        setSnapshot(target, { data, error: null, loading: false, stale: false });
+        // 불러오는 중에 invalidate 됐으면 이 값은 이미 오래됐으니 다시 불러오게 둔다
+        setSnapshot(target, {
+          data,
+          error: null,
+          loading: false,
+          stale: target.version !== version,
+        });
       },
       (error: unknown) => {
         if (startedIn !== generation) return;
@@ -65,6 +78,10 @@ function start(key: string, load: () => Promise<unknown>) {
     )
     .finally(() => {
       target.promise = undefined;
+      // 불러오는 중에 invalidate 됐으면 바로 한 번 더 불러온다
+      if (startedIn === generation && entries.get(key) === target && target.snapshot.stale) {
+        start(key, load);
+      }
     });
 }
 
@@ -109,7 +126,9 @@ export function useResource<T>(key: string | null, load: () => Promise<T>): Reso
 export function invalidate(match: (key: string) => boolean = () => true) {
   let changed = false;
   for (const [key, entry] of entries) {
-    if (match(key) && !entry.snapshot.stale) {
+    if (!match(key)) continue;
+    entry.version += 1;
+    if (!entry.snapshot.stale) {
       entry.snapshot = { ...entry.snapshot, stale: true };
       changed = true;
     }

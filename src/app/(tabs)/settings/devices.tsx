@@ -32,6 +32,7 @@ export default function DevicesScreen() {
           연결된 기기가 없어요. 홈에서 대상을 등록하고 기기를 연결해 주세요.
         </Text>
       )}
+      <FlowRow title="지원 기능" meta="기기 종류별로 제공하는 기능" href="/settings/features" />
     </FlowScreen>
   );
 }

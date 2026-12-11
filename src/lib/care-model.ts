@@ -187,11 +187,44 @@ export type MonthRecord = {
   eventCount: number;
 };
 
+export type MemberRole = 'owner' | 'caregiver' | 'viewer';
+
 export type FamilyMember = {
   id: string;
   /** 내 계정이면 "나" */
   name: string;
   me: boolean;
+  role: MemberRole;
+  /** 보호자별 사진 · 영상 조회 허용. 서버가 알려주지 않으면 null */
+  media: { photo: boolean; video: boolean } | null;
+};
+
+export type MediaPurpose = 'photo' | 'video';
+
+/** 모든 대상 알림 (07-A) */
+export type FeedEvent = CareEvent & {
+  subjectId: string;
+  subjectName: string;
+  severity: 'critical' | 'warning' | 'info';
+};
+
+/** 이 기기가 재는 지표 (01-D) */
+export type MetricSupport = {
+  key: string;
+  name: string;
+  supported: boolean;
+  reason: string | null;
+};
+
+export type RecordingState = 'pending' | 'recording' | 'completed' | 'failed';
+
+/** 60초 기록 (03-J) */
+export type RecordingSession = {
+  id: string;
+  state: RecordingState;
+  startedAt: Date;
+  elapsedSeconds: number;
+  failureReason: string | null;
 };
 
 export type Profile = {
@@ -353,6 +386,16 @@ export type CareSource = {
   sendSupport(message: string): Promise<string>;
   /** 접수한 문의에 상담용 기기 진단 공유를 켜거나 끈다 */
   setCsMode(ticket: string, on: boolean): Promise<void>;
+  /** 계정의 모든 대상 알림 (최신순) */
+  feed(): Promise<FeedEvent[]>;
+  /** 주 보호자가 보호자별 사진 · 영상 조회를 허용하거나 막는다 */
+  setMediaPermission(memberId: string, purpose: MediaPurpose, allowed: boolean): Promise<void>;
+  /** 연결된 기기가 재는 지표 */
+  supportedMetrics(): Promise<MetricSupport[]>;
+  /** 그날의 60초 기록 */
+  recordings(key: string): Promise<RecordingSession[]>;
+  /** 60초 기록을 시작한다 (기기에 요청) */
+  startRecording(): Promise<void>;
   /** anchor 가 든 기간의 추세 */
   trend(metric: TrendMetric, period: TrendPeriod, anchor: Date): Promise<TrendSeries>;
   /** 로그아웃 시 대상자 등 기억해 둔 값을 버린다 */
