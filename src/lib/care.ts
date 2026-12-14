@@ -480,6 +480,16 @@ export async function setConsent(purpose: ConsentPurpose, granted: boolean) {
 
 export const requestDeletion = (kind: DeletionKind) => source.requestDeletion(kind);
 
+/**
+ * 돌봄 종료: 고른 대상의 기록 파기를 요청하고 첫 번째 대상으로 돌아간다.
+ * 백엔드는 사진을 바로 지우고 수집을 멈춘 뒤, 파기 단계가 끝나면 대상을 목록에서 뺀다.
+ */
+export async function endCare() {
+  await source.requestDeletion('end_care');
+  writeSelected(null);
+  forget(() => true);
+}
+
 /** 마지막으로 접수한 문의와 CS 모드 상태. CS 모드는 접수한 문의에만 켤 수 있다 */
 type SupportState = { ticket: string | null; csMode: boolean };
 const SUPPORT_KEY = 'hucare.support.v1';

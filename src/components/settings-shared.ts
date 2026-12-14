@@ -1,6 +1,14 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { useDevices, type DeviceInfo, type QuietHours } from '@/lib/care';
+
+/**
+ * 지금 고른 대상에 기기를 다시 연결한다. 대상 등록 2~7단계 화면을 그대로 쓰고,
+ * 연결 화면은 고른 대상에 바인딩한다 (같은 계정이 해지한 기기는 같은 코드로 다시 등록된다).
+ */
+export function connectDevice(place?: string | null) {
+  router.navigate({ pathname: '/home/connect', params: place ? { place } : {} });
+}
 
 export const CONNECTION_LABEL: Record<DeviceInfo['connection'], string> = {
   online: '연결됨',
