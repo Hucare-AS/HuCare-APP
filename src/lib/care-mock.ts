@@ -723,7 +723,15 @@ export const mockSource: CareSource = {
     return resolve(undefined);
   },
 
-  requestDeletion: () => resolve(undefined),
+  requestDeletion(kind) {
+    if (kind === 'end_care') {
+      // 목업은 파기가 바로 끝난 것으로 보고 대상 목록에서 뺀다
+      const subject = current();
+      subjects = subjects.filter((item) => item !== subject);
+      selectedId = null;
+    }
+    return resolve(undefined);
+  },
 
   documents: () => resolve(MOCK_DOCS.map(({ body: _body, ...doc }) => doc)),
 

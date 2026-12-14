@@ -347,6 +347,48 @@ test('기기 관리에서 기기를 재시작하고 Wi-Fi를 바꾼다', async (
   await expect(page.getByText('Wi-Fi를 변경했어요')).toBeVisible();
 });
 
+test('기기 연결을 해지한 뒤 같은 대상에 다시 연결한다', async ({ page }) => {
+  await open(page, '/settings/devices');
+  await page.getByRole('button', { name: '거실 기기' }).click();
+  await page.getByRole('button', { name: '기기 연결 해지' }).click();
+  await page.getByRole('button', { name: '연결 해지하기' }).click();
+  await expect(page.getByText('기기 연결을 해지했어요')).toBeVisible();
+
+  await page.getByRole('button', { name: '다시 연결하기' }).click();
+  await expect(page.getByText('2 / 7 · Bluetooth 연결')).toBeVisible();
+  await page.getByRole('button', { name: '이 기기 연결' }).click();
+  await page.getByRole('textbox', { name: '비밀번호' }).fill('test-wifi');
+  await page.getByRole('button', { name: '연결하기' }).click();
+  await page.getByRole('button', { name: '설치 확인 완료' }).click();
+  await page.getByRole('button', { name: '동의하고 첫 측정' }).click();
+  await expect(page.getByText('어머니의 기기가 연결됐어요')).toBeVisible();
+});
+
+test('기기 관리에 기기가 없으면 기기 연결하기로 연결 화면에 간다', async ({ page }) => {
+  await open(page, '/settings/devices');
+  await page.getByRole('button', { name: '거실 기기' }).click();
+  await page.getByRole('button', { name: '기기 연결 해지' }).click();
+  await page.getByRole('button', { name: '연결 해지하기' }).click();
+  await page.getByRole('button', { name: '설정으로' }).click();
+
+  await page.getByRole('button', { name: '기기 관리' }).click();
+  await expect(page.getByText('어머니에게 연결된 기기가 없어요.')).toBeVisible();
+  await page.getByRole('button', { name: '기기 연결하기' }).click();
+  await expect(page.getByText('2 / 7 · Bluetooth 연결')).toBeVisible();
+});
+
+test('돌봄을 종료하면 대상 목록에서 빠진다', async ({ page }) => {
+  await open(page, '/settings/privacy');
+  await page.getByRole('button', { name: '돌봄 종료' }).click();
+  await expect(page.getByText('어머니 돌봄을 종료할까요?')).toBeVisible();
+  await page.getByRole('button', { name: '돌봄 종료하기' }).click();
+  await expect(page.getByText('돌봄 종료를 요청했어요')).toBeVisible();
+
+  await page.getByRole('button', { name: '홈으로' }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByText('돌봄 대상 2명')).toBeVisible();
+});
+
 test('사진 동의를 철회하면 동의 이력에 남는다', async ({ page }) => {
   await open(page, '/settings/privacy');
   await page.getByRole('button', { name: '사진 동의 철회' }).click();
