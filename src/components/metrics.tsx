@@ -163,7 +163,7 @@ export function DetailMetricsRow({ measurement }: { measurement: Measurement }) 
       />
       <MetricCard
         tall
-        label="긴장도"
+        label="스트레스 레벨"
         metric={measurement.metrics.stress}
         valueClassName="text-metric-tension"
         icon="metricGauge"
@@ -171,8 +171,8 @@ export function DetailMetricsRow({ measurement }: { measurement: Measurement }) 
       />
       <MetricCard
         tall
-        label="체력 지표"
-        metric={measurement.metrics.vo2max}
+        label="Brain Score"
+        metric={measurement.metrics.brain}
         valueClassName="text-metric-stamina"
         icon="metricStamina"
         usualLabel={usualLabel}

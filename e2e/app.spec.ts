@@ -211,10 +211,10 @@ test('홈에서 알림을 확인하면 평소 상태로 바뀌고 알림 목록�
 test('자세한 값을 펼치고 접는다', async ({ page }) => {
   await open(page, '/home/board');
   await page.getByRole('button', { name: '자세한 값 더보기' }).click();
-  await expect(page.getByText('긴장도')).toBeVisible();
+  await expect(page.getByText('스트레스 레벨')).toBeVisible();
 
   await page.getByRole('button', { name: '접기' }).click();
-  await expect(page.getByText('긴장도')).toBeHidden();
+  await expect(page.getByText('스트레스 레벨')).toBeHidden();
 });
 
 test('모든 대상 알림을 거르고 이벤트 상세에서 확인한다', async ({ page }) => {

@@ -99,10 +99,10 @@ const USUAL_DAY: [number, number, number, number, number][] = [
 ];
 
 /** "자세한 값 더보기" 지표 */
-const DETAIL_VALUES: Pick<Record<MetricKey, number>, 'hrv' | 'stress' | 'vo2max'> = {
+const DETAIL_VALUES: Pick<Record<MetricKey, number>, 'hrv' | 'stress' | 'brain'> = {
   hrv: 30,
   stress: 50,
-  vo2max: 31,
+  brain: 72,
 };
 
 /** 오늘 하루 그래프 (Figma 832:1337 의 25칸) */
