@@ -2,8 +2,8 @@
  * 화면이 쓰는 HuCare 데이터 모양. 백엔드(care-api.ts)와 목업(care-mock.ts)이 모두 이 모양으로 돌려준다.
  */
 
-/** 심박수 · 호흡수 · 산소포화도 · 심장 리듬 안정도(HRV) · 긴장도 · 체력 지표(VO2max) */
-export const METRIC_KEYS = ['hr', 'rr', 'spo2', 'hrv', 'stress', 'vo2max'] as const;
+/** 심박수 · 호흡수 · 산소포화도 · 심장 리듬 안정도(HRV) · 스트레스 레벨 · Brain Score */
+export const METRIC_KEYS = ['hr', 'rr', 'spo2', 'hrv', 'stress', 'brain'] as const;
 export type MetricKey = (typeof METRIC_KEYS)[number];
 
 /** usual: 평소와 비슷 · changed: 평소와 다름 · unknown: 판단할 수 없음 */
